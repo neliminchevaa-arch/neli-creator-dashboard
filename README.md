@@ -42,3 +42,23 @@ node test-v12.mjs
 
 Node 20+ gerekir. Regresyon testi sahte Supabase ve DOM kullanır; gerçek hesap bilgisi veya üretim kaydı kullanmaz. Erişim, ilk aktarım, çakışma, ağ ve yerel depolama hatası, kurtarma, JSON yedek, modül sayısı ve eski anahtar kontrolleri kapsanır.
 Gerçek HTTPS sayfasında kullanıcı girişi ve iki cihazlı senkronizasyon, ana dal yayın onayı öncesinde/sonrasında kontrollü kabul testi olarak ayrıca doğrulanmalıdır. Ana dalda yayın yalnızca sahibinin onayıyla yapılır.
+
+
+## V1.5 — Story Diamond Engine (inceleme dalı)
+
+- Story Diamond sekmesine başlık, hedef ve özgün senaryoyu gir (her cümle ayrı dolu satır). Her satır değer, duygu, merak ve kanıt için 0–5 üzerinden yerel kurallarla değerlendirilir.
+- Dört köşenin en güçlü satırları ve hedef CTA birlikte puanlanır: değer %25, duygu %20, merak %20, kanıt %20, CTA %15. Bu editoryal bir tahmindir, gerçek AI değerlendirmesi veya performans tahmini değildir.
+- Kanıtı `satır numarası | kaynak bağlantısı / tarih / gerçek deneyim` biçiminde gir. Kullanıcı tarafından sağlanan referans en fazla 3/5 alır; uygulama kaynağı doğrulamaz. Sayı, fiyat veya resmî kaynak ifadesi tek başına kanıt sayılmaz. Otomatik iddia taraması sınırlıdır.
+- Öneri taslağı mevcut cümleleri koruyarak eksik köşelere örnek ekler ve hedef CTA sunar; revize metni elle düzenle. Satır numaraları değişebileceği için revize kanıtlar otomatik taşınmaz. Daha ayrıntılı anlamsal analiz için ChatGPT komutunu kopyala; uygulama kendiliğinden dış API'ye veri göndermez.
+- Analiz sonrası özgün/revize skoru karşılaştır, senaryoyu kaydet. Eski on bir uzmanlık modülü ve mevcut sekmeler korunur. Yeni kayıtlar mevcut `items` dizisinde `kind: AI Content Strategist`, `source: story-diamond-v1` olarak saklanır; Supabase şeması, RLS, oturum açma, CAS senkronizasyonu ve yedekleme değişmez.
+- Yayın sonrası kaydedilmiş özgün veya revize metin için gerçek Insights ölçümlerini gir. Ölçüm tarihi/yayın yaşı, erişim başına 1.000 yorum/paylaşım/kaydetme ve satış/tıklama oranı gösterilir. Eksik metrikler boş kalır; 0 yalnızca girilen gerçek sıfırdır. Ölçümler kaydedildiği senaryo metninin ayrı kopyasını içerir. Benzer yayın yaşıyla karşılaştır; fark nedensellik kanıtlamaz.
+- Bu dal gerçek üretim verisine yazmaz. Ana dala birleştirme, sahibinin açık onayından sonra yapılır. Canlı iPhone ve iki cihazlı Supabase kabul testi için yayın öncesi/sonrası kontrollü test gerekir.
+
+```sh
+node test-v12.mjs
+node test-v13.mjs
+node test-v14.mjs
+node test-v15.mjs
+```
+
+V1.5 testleri sahte DOM/Supabase ile puanlama, doğrulanmamış kanıtlar, CTA, önce/sonra, eski kayıtların değişmemesi, eksik/sıfır metrikler, geçmiş metin kopyası, bulut turu, JSON yedek ve 11 modülün korunmasını sınar.
