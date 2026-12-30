@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import {dueReminders,validEndpoint} from './supabase/functions/planner-reminders/logic.ts';
+const x={id:'post-1',kind:'İçerikler',status:'Hazır',date:'2027-01-06',wp:{time:'19:30',lead:60}};
+const now=Date.parse('2027-01-06T15:30Z');
+assert.equal(dueReminders([x],now).length,1);
+assert.equal(dueReminders([x],now-1).length,0);
+assert.equal(dueReminders([x],now+3600000).length,0);
+assert.equal(dueReminders([{...x,status:'Yayınlandı'}],now).length,0);
+assert.equal(dueReminders([{...x,date:'2027-02-30'}],now).length,0);
+assert.equal(validEndpoint('https://web.push.apple.com/a'),true);
+assert.equal(validEndpoint('https://web.push.apple.com.evil.com/a'),false);
+assert.equal(validEndpoint('https://127.0.0.1/a'),false);
+console.log('Push scheduler logic passed.');
