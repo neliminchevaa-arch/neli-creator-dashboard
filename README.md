@@ -62,3 +62,47 @@ node test-v15.mjs
 ```
 
 V1.5 testleri sahte DOM/Supabase ile puanlama, doğrulanmamış kanıtlar, CTA, önce/sonra, eski kayıtların değişmemesi, eksik/sıfır metrikler, geçmiş metin kopyası, bulut turu, JSON yedek ve 11 modülün korunmasını sınar.
+
+
+## V1.6 — Weekly Planner & Campaign Tracker (inceleme dalı)
+
+- **Weekly Planner** sekmesi, İstanbul saatiyle Pazartesi–Pazar dönemini gösterir. İlk kez Neli başlangıç planı düğmesi 14 düzenlenebilir görev şablonu ve seçili haftanın kayıtlarını oluşturur. Süreler öneridir. Haftayı şablondan oluştur düğmesi aynı haftayı tekrar çoğaltmaz. Şablon değişiklikleri mevcut haftaları geriye dönük değiştirmez.
+- Her görev tiklenir, düzenlenir, silinir veya sonraki haftaya taşınır. Oluşturulmuş tekrarlı bir görev silinirse o haftanın örneği iptal edilir. Gecikmiş görevler ayrı görünür. Haftalık rapor görev ve yayın tamamlanma sayılarını gösterir.
+- Yayın takvimi mevcut İçerikler kayıtlarını kullanır; yayımlandı tiki Kanban ve Takvim ile aynıdır. Yayın saati, hatırlatma, kampanya ve formata özgü üretim kontrolü eklenebilir. Gecikmiş/tarihsiz yayınlar ayrıca görünür. Kampanya oluşturup yayın kartlarında kampanyayı seç; bağlı içerikler silinmeden kampanya silinmez.
+- Görev/şablon/kampanya kayıtları eski JSON doğrulamasına uygun, ayrı kaynak etiketli AI Content Strategist türü kayıtlar olarak tutulur; mevcut 11 uzmanlık modülünü, kimlik doğrulamasını, CAS çakışma kontrolünü, RLS'yi ve yedeklemeyi değiştirmez. Bulut eşzamanlama için mevcut Bulutu kaydet/yükle akışı kullanılır. Eski içerikler kendiliğinden yayımlandı sayılmaz.
+- PWA manifesti ve service worker eklenmiştir; mobil düzen duyarlıdır. Özel kayıtların/panel HTML'inin çevrimdışı önbelleğe alınması özellikle yapılmamıştır. Giriş ve senkronizasyon için bağlantı gerekir.
+
+### Hatırlatma seçenekleri ve kurulumu
+
+**Şimdi kullanılabilir:** Her yayın için saat ve 15/30/60/120/1440 dakikalık uyarı seç; Takvime al (.ics) düğmesi VALARM içeren UTC tarihli tek etkinlik oluşturur. Takvim uygulamasında içe aktar ve uyarıyı doğrula. Tarih değişince ya da yayın iptal edilince eski takvim etkinliğini elle güncelle/sil; otomatik takvim senkronizasyonu yoktur.
+
+**Arka plan Web Push (kurulumdan sonra):** Uygulama kapalıyken desteklenen cihazlara push gönderebilecek, opt-in, sunucu tarafında zamanlanan altyapı hazırlanmıştır. Bu dal üretim Supabase'ine herhangi bir migration, edge function, cron veya anahtar dağıtmaz. Mevcut ChatGPT rapor otomasyonları değiştirilmez. Kurulmadan push düğmesi kapalıdır.
+
+Yönetici kurulum adımları (ana dal ve altyapı onayından sonra):
+1. Supabase'de yedek al; `supabase/migrations/202612300001_planner_push.sql` dosyasını inceleyip uygula. Yalnızca iki yeni tablo oluşturulur, mevcut dashboard_data değiştirilmez. RLS ve anon erişimsizliğini iki test hesabıyla doğrula.
+2. Web Push VAPID anahtar çiftini güvenli yönetim ortamında üret (ör. web-push CLI). `PLANNER_VAPID_PUBLIC_KEY`, `PLANNER_VAPID_PRIVATE_KEY`, `PLANNER_VAPID_SUBJECT` (geçerli mailto/HTTPS iletişim URI) ve yüksek entropili `PLANNER_CRON_SECRET` değerlerini Edge Function secret olarak kaydet. Private key ve cron secret depoya yazılmaz. Yalnızca public key `planner-config.js` dosyasına konur.
+3. `supabase functions deploy planner-reminders --no-verify-jwt` ile dağıt. Fonksiyon yalnızca özel scheduler secret başlığıyla POST kabul eder; servis rolü anahtarı standart Supabase sunucu ortam değişkeninden okunur. Secret bulunmazsa fail-closed çalışır.
+4. Supabase Cron + Vault ile her dakika yalnızca bu fonksiyona POST atacak tek bir job oluştur; URL, cron secret ve başlık Vault'tan alınır. Örnek SQL (Vault'ta `planner_function_url` ve `planner_cron_secret` değerleri önceden oluşturulmuş olmalıdır):
+   ```sql
+   select cron.schedule('neli-planner-publications', '* * * * *', $$
+     select net.http_post(
+       url := (select decrypted_secret from vault.decrypted_secrets where name='planner_function_url'),
+       headers := jsonb_build_object('Content-Type','application/json','x-planner-secret',
+         (select decrypted_secret from vault.decrypted_secrets where name='planner_cron_secret')),
+       body := '{}'::jsonb);
+   $$);
+   ```
+   Bu yalnızca yayın hatırlatmalarını işler; sabah/haftalık rapor otomasyonu eklemez. Aynı cihaz, yayın zamanı ve uyarı süresi için benzersiz kayıtla tekrar gönderim engellenir; geçici hata durumunda yeniden denenir ve eski teslim kayıtları temizlenir. Push en iyi çaba teslimidir, cihaz/OS ayarları gecikmeye veya engellemeye neden olabilir.
+5. HTTPS dağıtımından sonra iOS 16.4+ Safari paylaş menüsünden Ana Ekrana Ekle; ana ekran uygulamasını aç, oturum aç ve Hatırlatmalar menüsünden izin ver. Test bildirimi düğmesi yerel bildirim API'sini dener; sunucu push teslimini kanıtlamaz. Test yayını oluştur, buluta senkronize et, uygulamayı kapat ve gerçek push alındığını doğrula. Tarih değişikliği, yayınlandı tiki, izin reddi, iptal ve iki cihaz davranışını kontrol et. Sunucu yalnızca senkronize edilmiş yayınları görür.
+6. Deneme bittiğinde cihaz aboneliğini kapat veya gerçek yayın planına dön. Arka plan bildirimi oturum kapalıyken de genel bir mesaj verebilir (içerik başlığı gönderilmez); kapatmak için cihaz aboneliği ayrıca iptal edilir.
+
+### V1.6 doğrulama
+```sh
+node test-v12.mjs
+node test-v13.mjs
+node test-v14.mjs
+node test-v15.mjs
+node test-v16.mjs
+node test-push.mjs # Node 22+ TypeScript stripping
+```
+Otomatik testler sahte DOM/Supabase ve cihaz izin API'leri ile çalışır; üretim verilerine yazmaz. Push zaman hesabı, yayınlanmış içeriklerin dışlanması, endpoint doğrulaması ayrıca sınanır. Yerel gerçek Chromium denemesi başlatılamadı (tarayıcı binary'si yok); fiziksel iPhone, Safari, canlı Supabase RLS/cron ve gerçek Web Push teslimi doğrulanmadı. Ana dala birleştirmeden önce kullanıcı onayı gerekir. Bu sürümün varsayılan şablonları öneridir.
